@@ -1,0 +1,12 @@
+Theme:2, Protecting Two-Wheeler Riders and Pedestrians
+Solution: Who uses:- Drivers and police(or Accident/Emergency services management department)
+What it do:- Checks overspending, alert about possible accident, warn about upcoming blindspots and alerts if accidents occur in direction of travel
+How does it work: Uses live GPS device tracking with a built in route, intersections and crash simulator 
+Setup and Run: The app needs to be installed and provided with GPS access to work, it can work in background and provides voice alerts about upcoming blindspots and possible multi vehicle collision alerts
+Data and components: None
+Results: 3 live GPS tests done, The speed on the device updates slower than the speed shown on speedometer 
+Demo and pitch:
+
+
+Team: Single member team (Devansh Saxena)
+Used Google AI Studio for building the app
