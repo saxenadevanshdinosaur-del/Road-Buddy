@@ -1,6 +1,6 @@
 Theme:2, Protecting Two-Wheeler Riders and Pedestrians.   
 
-Solution: Who uses:- Drivers and police(or Accident/Emergency services management department)  
+Solution: Who uses:- Drivers and police(or Accident/Emergency services management department) and possibly by Pedestrians also
 
 What it do:- Checks overspending, alert about possible accident, warn about upcoming blindspots and alerts if accidents occur in direction of travel.  
 
