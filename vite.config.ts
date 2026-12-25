@@ -7,6 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/Road-Buddy/',
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +15,9 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
-          id: '/',
+         id: '/Road-Buddy/',
+          start_url: '/Road-Buddy/',
+          scope: '/Road-Buddy/',
           name: 'Road Buddy',
           short_name: 'Road Buddy',
           description: 'Real-time speed monitoring, blind-spot notifications, TTI collision prediction with voice alerts, and emergency crash response.',
@@ -22,8 +25,6 @@ export default defineConfig(() => {
           background_color: '#070B12',
           display: 'standalone',
           orientation: 'any',
-          start_url: '/',
-          scope: '/',
           icons: [
             {
               src: '/pwa-192x192.png',
