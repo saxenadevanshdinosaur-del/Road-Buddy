@@ -16,7 +16,7 @@ Data and components: None
 Results: 3 live GPS tests done, The speed on the device updates slower than the speed shown on speedometer. 
 
 
-Demo and pitch:
+Demo and pitch: Video link-> https://drive.google.com/file/d/13SH4hdV_OwUp47Zc2WjbRLfL_k9M86cY/view?usp=drivesdk 
 
 
 Team: Single member team (Devansh Saxena)
