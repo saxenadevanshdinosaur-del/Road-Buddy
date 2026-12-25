@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, safety alert preferences, and emergency family contacts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "driver"] },
+        "vehicleLabel": { "type": "string", "maxLength": 80 },
+        "familyContacts": { "type": "array", "description": "Up to 8 emergency family contacts." },
+        "blindSpotAlertsEnabled": { "type": "boolean" },
+        "voiceAlertsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Admin-managed global speed, sudden-stop, alarm, and TTI collision thresholds.",
+      "type": "object",
+      "properties": {
+        "crashSpeedThresholdKmh": { "type": "number" },
+        "stopWindowSec": { "type": "number" },
+        "overspeedGraceSec": { "type": "number" },
+        "alarmDurationSec": { "type": "number" },
+        "warningRadiusKm": { "type": "number" },
+        "ttiConflictWindowSec": { "type": "number" },
+        "ttiLookaheadSec": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["crashSpeedThresholdKmh", "stopWindowSec", "overspeedGraceSec"]
+    },
+    "SpeedZone": {
+      "title": "SpeedZone",
+      "description": "Geofenced circular maximum speed-limit zone managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusM": { "type": "number" },
+        "maxSpeedKmh": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "lat", "lng", "radiusM", "maxSpeedKmh", "createdBy"]
+    },
+    "BlindSpot": {
+      "title": "BlindSpot",
+      "description": "Blind-spot warning zone submitted by either a user or an admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusM": { "type": "number" },
+        "note": { "type": "string", "maxLength": 280 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdByRole": { "type": "string", "enum": ["admin", "user"] },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "lat", "lng", "radiusM", "createdBy", "createdByRole", "verified"]
+    },
+    "IntersectionNode": {
+      "title": "IntersectionNode",
+      "description": "Road-geometry-aware intersection or blind turn with approach road arm bearings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["intersection", "blind_turn"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "detectionRadiusM": { "type": "number" },
+        "approachArms": { "type": "array" },
+        "conflictWindowSec": { "type": "number" },
+        "lookaheadSec": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "type", "lat", "lng", "detectionRadiusM", "createdBy"]
+    },
+    "EmergencyServiceContact": {
+      "title": "EmergencyServiceContact",
+      "description": "Admin-managed emergency service dispatch contact.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["ambulance", "police", "fire", "highway_rescue", "hospital"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "coverageRadiusKm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 280 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "type", "phone", "lat", "lng", "coverageRadiusKm"]
+    },
+    "TopSpeedLog": {
+      "title": "TopSpeedLog",
+      "description": "Real-time peak speed record in km/h.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 100 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "speedKmh": { "type": "number" },
+        "zoneName": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "isSimulated": { "type": "boolean" },
+        "timestampMs": { "type": "number" }
+      },
+      "required": ["deviceId", "userId", "speedKmh", "timestampMs"]
+    },
+    "SpeedViolation": {
+      "title": "SpeedViolation",
+      "description": "Speed limit violation sustained longer than configured grace duration (3s).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 100 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "zoneId": { "type": "string", "maxLength": 128 },
+        "zoneName": { "type": "string", "maxLength": 120 },
+        "limitKmh": { "type": "number" },
+        "peakKmh": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "acknowledged": { "type": "boolean" },
+        "timestampMs": { "type": "number" }
+      },
+      "required": ["deviceId", "userId", "zoneId", "limitKmh", "peakKmh", "timestampMs"]
+    },
+    "CollisionAlertLog": {
+      "title": "CollisionAlertLog",
+      "description": "Logged TTI intersection/blind-turn simultaneous arrival collision warning.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "intersectionId": { "type": "string", "maxLength": 128 },
+        "intersectionName": { "type": "string", "maxLength": 120 },
+        "intersectionType": { "type": "string", "enum": ["intersection", "blind_turn"] },
+        "vehicleCount": { "type": "number" },
+        "minTtiSec": { "type": "number" },
+        "maxDeltaTtiSec": { "type": "number" },
+        "vehicleSummary": { "type": "string", "maxLength": 500 },
+        "timestampMs": { "type": "number" }
+      },
+      "required": ["intersectionId", "intersectionName", "vehicleCount", "minTtiSec", "timestampMs"]
+    },
+    "EmergencyIncident": {
+      "title": "EmergencyIncident",
+      "description": "Sudden-stop possible-accident incident with 2-minute alarm and responder routing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 100 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "speedBeforeKmh": { "type": "number" },
+        "dropDurationSec": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["ringing", "help_requested", "resolved_ok", "unresponsive_escalated", "rated", "level3_dispatched"]
+        },
+        "alarmStartedAtMs": { "type": "number" },
+        "alarmExpiresAtMs": { "type": "number" },
+        "approachingDeviceIds": { "type": "array" },
+        "closestDeviceIds": { "type": "array" },
+        "isSimulated": { "type": "boolean" }
+      },
+      "required": ["deviceId", "userId", "lat", "lng", "status", "alarmStartedAtMs", "alarmExpiresAtMs"]
+    },
+    "SeverityRating": {
+      "title": "SeverityRating",
+      "description": "Level 1-3 accident severity rating submitted by one of the 3 closest devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "incidentId": { "type": "string", "maxLength": 128 },
+        "raterDeviceId": { "type": "string", "maxLength": 128 },
+        "raterLabel": { "type": "string", "maxLength": 100 },
+        "raterUserId": { "type": "string", "maxLength": 128 },
+        "distanceM": { "type": "number" },
+        "level": { "type": "number" },
+        "note": { "type": "string", "maxLength": 280 },
+        "timestampMs": { "type": "number" }
+      },
+      "required": ["incidentId", "raterUserId", "level", "timestampMs"]
+    },
+    "EmergencyBroadcast": {
+      "title": "EmergencyBroadcast",
+      "description": "Immediate emergency services dispatch broadcast for Help Needed or Level 3 ratings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "incidentId": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 100 },
+        "trigger": { "type": "string", "enum": ["help_needed", "level_3_severity"] },
+        "level": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "message": { "type": "string", "maxLength": 600 },
+        "timestampMs": { "type": "number" }
+      },
+      "required": ["incidentId", "trigger", "level", "lat", "lng", "message", "timestampMs"]
+    },
+    "DeviceTelemetry": {
+      "title": "DeviceTelemetry",
+      "description": "Real-time position, heading, and speed broadcast for multi-device testing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "headingDeg": { "type": "number" },
+        "speedKmh": { "type": "number" },
+        "peakSpeedKmh": { "type": "number" },
+        "isSimulated": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["nominal", "overspeed", "blind_spot", "collision_risk", "emergency"] },
+        "lastUpdatedMs": { "type": "number" }
+      },
+      "required": ["id", "label", "ownerId", "lat", "lng", "speedKmh", "lastUpdatedMs"]
+    },
+    "RoadSpeedSegment": {
+      "title": "RoadSpeedSegment",
+      "description": "Road-specific speed limit defined by a starting point, end point, and snapped driving polyline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "startLat": { "type": "number" },
+        "startLng": { "type": "number" },
+        "endLat": { "type": "number" },
+        "endLng": { "type": "number" },
+        "path": { "type": "array", "description": "Up to 300 lat/lng coordinates tracing the road." },
+        "corridorWidthM": { "type": "number" },
+        "maxSpeedKmh": { "type": "number" },
+        "lengthM": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByRole": { "type": "string", "enum": ["admin", "user"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["name", "startLat", "startLng", "endLat", "endLng", "path", "corridorWidthM", "maxSpeedKmh", "createdBy", "createdByRole"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profiles, alert preferences, and emergency family contacts."
+    },
+    "/systemConfig/{configId}": {
+      "schema": "SystemConfig",
+      "description": "Global safety configuration managed by admins."
+    },
+    "/speedZones/{zoneId}": {
+      "schema": "SpeedZone",
+      "description": "Geofenced maximum speed-limit zones."
+    },
+    "/blindSpots/{spotId}": {
+      "schema": "BlindSpot",
+      "description": "Blind-spot warning zones created by users and admins."
+    },
+    "/intersections/{intersectionId}": {
+      "schema": "IntersectionNode",
+      "description": "Road-geometry-aware intersection and blind-turn nodes."
+    },
+    "/emergencyServices/{serviceId}": {
+      "schema": "EmergencyServiceContact",
+      "description": "Admin-managed emergency service contacts."
+    },
+    "/topSpeedLogs/{logId}": {
+      "schema": "TopSpeedLog",
+      "description": "Real-time peak speed log entries."
+    },
+    "/speedViolations/{violationId}": {
+      "schema": "SpeedViolation",
+      "description": "Overspeed violations sustained longer than 3 seconds."
+    },
+    "/collisionAlerts/{alertId}": {
+      "schema": "CollisionAlertLog",
+      "description": "Logged TTI intersection collision warnings."
+    },
+    "/incidents/{incidentId}": {
+      "schema": "EmergencyIncident",
+      "description": "Sudden-stop emergency incidents."
+    },
+    "/incidents/{incidentId}/severityRatings/{ratingId}": {
+      "schema": "SeverityRating",
+      "description": "Severity ratings (Level 1-3) for an incident."
+    },
+    "/emergencyBroadcasts/{broadcastId}": {
+      "schema": "EmergencyBroadcast",
+      "description": "Emergency services dispatch broadcasts."
+    },
+    "/devices/{deviceId}": {
+      "schema": "DeviceTelemetry",
+      "description": "Live connected devices for multi-device testing and TTI collision prediction."
+    },
+    "/roadSpeedSegments/{segmentId}": {
+      "schema": "RoadSpeedSegment",
+      "description": "Start-to-end road-specific speed limit corridors."
+    }
+  }
+}

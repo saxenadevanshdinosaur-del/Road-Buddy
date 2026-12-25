@@ -1,0 +1,6 @@
+{
+  "name": "Road Buddy",
+  "description": "Real-time speed monitoring, geofenced overspeed alerts, background blind-spot warnings, geometry-aware intersection collision prediction with voice alerts, and sudden-stop emergency response cockpit.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

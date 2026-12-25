@@ -1,0 +1,299 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'saxenadevanshdinosaur@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLatLng(lat, lng) {
+      return lat is number && lat >= -90 && lat <= 90 &&
+             lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.role in ['admin', 'driver'] &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('vehicleLabel' in data) || (data.vehicleLabel is string && data.vehicleLabel.size() <= 80)) &&
+             (!('familyContacts' in data) || (data.familyContacts is list && data.familyContacts.size() <= 8)) &&
+             (!('blindSpotAlertsEnabled' in data) || data.blindSpotAlertsEnabled is bool) &&
+             (!('voiceAlertsEnabled' in data) || data.voiceAlertsEnabled is bool);
+    }
+
+    function isValidConfig(data) {
+      return data.crashSpeedThresholdKmh is number && data.crashSpeedThresholdKmh >= 10 && data.crashSpeedThresholdKmh <= 250 &&
+             data.stopWindowSec is number && data.stopWindowSec >= 0.5 && data.stopWindowSec <= 10 &&
+             data.overspeedGraceSec is number && data.overspeedGraceSec >= 0.5 && data.overspeedGraceSec <= 60;
+    }
+
+    function isValidSpeedZone(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isValidLatLng(data.lat, data.lng) &&
+             data.radiusM is number && data.radiusM >= 20 && data.radiusM <= 5000 &&
+             data.maxSpeedKmh is number && data.maxSpeedKmh >= 5 && data.maxSpeedKmh <= 250 &&
+             data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidBlindSpot(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isValidLatLng(data.lat, data.lng) &&
+             data.radiusM is number && data.radiusM >= 20 && data.radiusM <= 2000 &&
+             data.note is string && data.note.size() <= 280 &&
+             data.createdBy is string && data.createdBy.size() <= 128 &&
+             data.createdByRole in ['admin', 'user'] &&
+             data.verified is bool;
+    }
+
+    function isValidIntersection(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.type in ['intersection', 'blind_turn'] &&
+             isValidLatLng(data.lat, data.lng) &&
+             data.detectionRadiusM is number && data.detectionRadiusM >= 40 && data.detectionRadiusM <= 2000 &&
+             data.approachArms is list && data.approachArms.size() <= 12 &&
+             data.conflictWindowSec is number && data.conflictWindowSec >= 0.5 && data.conflictWindowSec <= 15 &&
+             data.lookaheadSec is number && data.lookaheadSec >= 2 && data.lookaheadSec <= 60;
+    }
+
+    function isValidService(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.type in ['ambulance', 'police', 'fire', 'highway_rescue', 'hospital'] &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+             isValidLatLng(data.lat, data.lng) &&
+             data.coverageRadiusKm is number && data.coverageRadiusKm >= 1 && data.coverageRadiusKm <= 200;
+    }
+
+    function isValidIncident(data) {
+      return data.deviceId is string && data.deviceId.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             isValidLatLng(data.lat, data.lng) &&
+             data.status in ['ringing', 'help_requested', 'resolved_ok', 'unresponsive_escalated', 'rated', 'level3_dispatched'] &&
+             data.alarmStartedAtMs is number && data.alarmExpiresAtMs is number &&
+             data.approachingDeviceIds is list && data.approachingDeviceIds.size() <= 50 &&
+             data.closestDeviceIds is list && data.closestDeviceIds.size() <= 10;
+    }
+
+    // Users collection (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isValidId(userId) && isVerified() &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        (incoming().role == 'driver' || isAdmin());
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming()) &&
+        (
+          (request.auth.uid == userId &&
+            incoming().uid == existing().uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'vehicleLabel', 'familyContacts',
+              'blindSpotAlertsEnabled', 'voiceAlertsEnabled', 'updatedAt'
+            ])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // System safety configuration
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow create, update: if isValidId(configId) && isAdmin() && isValidConfig(incoming());
+      allow delete: if false;
+    }
+
+    // Geofenced speed-limit zones (admin-managed, readable by drivers)
+    match /speedZones/{zoneId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(zoneId) && isSignedIn();
+      allow create, update: if isValidId(zoneId) && isAdmin() && isValidSpeedZone(incoming());
+      allow delete: if isValidId(zoneId) && isAdmin();
+    }
+
+    // Blind spots (creatable by both users & admins; verifiable/moderated by admins)
+    match /blindSpots/{spotId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(spotId) && isSignedIn();
+      allow create: if isValidId(spotId) && isVerified() &&
+        isValidBlindSpot(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        (isAdmin() || (incoming().createdByRole == 'user' && incoming().verified == false));
+      allow update: if isValidId(spotId) && isVerified() &&
+        isValidBlindSpot(incoming()) &&
+        (isAdmin() || (existing().createdBy == request.auth.uid &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().verified == existing().verified &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'radiusM', 'note'])));
+      allow delete: if isValidId(spotId) && isVerified() &&
+        (isAdmin() || existing().createdBy == request.auth.uid);
+    }
+
+    // Intersection & blind-turn nodes (admin-managed)
+    match /intersections/{intersectionId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(intersectionId) && isSignedIn();
+      allow create, update: if isValidId(intersectionId) && isAdmin() && isValidIntersection(incoming());
+      allow delete: if isValidId(intersectionId) && isAdmin();
+    }
+
+    // Emergency services directory (admin-managed)
+    match /emergencyServices/{serviceId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(serviceId) && isSignedIn();
+      allow create, update: if isValidId(serviceId) && isAdmin() && isValidService(incoming());
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Real-time top speed logs
+    match /topSpeedLogs/{logId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(logId) && isSignedIn();
+      allow create: if isValidId(logId) && isVerified() &&
+        incoming().userId == request.auth.uid &&
+        incoming().speedKmh is number && incoming().speedKmh >= 0 && incoming().speedKmh <= 400 &&
+        incoming().timestampMs is number;
+      allow update, delete: if isAdmin();
+    }
+
+    // Overspeed >3s violations
+    match /speedViolations/{violationId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow get: if isValidId(violationId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isValidId(violationId) && isVerified() &&
+        incoming().userId == request.auth.uid &&
+        incoming().peakKmh is number && incoming().limitKmh is number &&
+        incoming().acknowledged == false;
+      allow update: if isValidId(violationId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged']);
+      allow delete: if isAdmin();
+    }
+
+    // Intersection TTI collision alerts
+    match /collisionAlerts/{alertId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(alertId) && isSignedIn();
+      allow create: if isValidId(alertId) && isVerified() &&
+        incoming().intersectionId is string && incoming().intersectionId.size() <= 128 &&
+        incoming().vehicleCount is number && incoming().vehicleCount >= 2;
+      allow update, delete: if isAdmin();
+    }
+
+    // Sudden-stop emergency incidents
+    match /incidents/{incidentId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(incidentId) && isSignedIn();
+      allow create: if isValidId(incidentId) && isVerified() &&
+        isValidIncident(incoming()) && incoming().userId == request.auth.uid;
+      allow update: if isValidId(incidentId) && isVerified() &&
+        isValidIncident(incoming()) &&
+        (isAdmin() ||
+          existing().userId == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'highestSeverity', 'approachingDeviceIds', 'closestDeviceIds']));
+      allow delete: if isAdmin();
+
+      match /severityRatings/{ratingId} {
+        allow list: if isSignedIn();
+        allow get: if isValidId(ratingId) && isSignedIn();
+        allow create: if isValidId(incidentId) && isValidId(ratingId) && isVerified() &&
+          incoming().raterUserId == request.auth.uid &&
+          incoming().level in [1, 2, 3] &&
+          incoming().incidentId == incidentId &&
+          exists(/databases/$(database)/documents/incidents/$(incidentId));
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Emergency broadcast messages
+    match /emergencyBroadcasts/{broadcastId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(broadcastId) && isSignedIn();
+      allow create: if isValidId(broadcastId) && isVerified() &&
+        incoming().incidentId is string && incoming().incidentId.size() <= 128 &&
+        incoming().trigger in ['help_needed', 'level_3_severity'] &&
+        incoming().level in [1, 2, 3] &&
+        isValidLatLng(incoming().lat, incoming().lng) &&
+        incoming().message is string && incoming().message.size() <= 600;
+      allow update, delete: if isAdmin();
+    }
+
+    // Live connected devices (for 2-3+ device real-time testing)
+    match /devices/{deviceId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(deviceId) && isSignedIn();
+      allow create: if isValidId(deviceId) && isVerified() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().id == deviceId &&
+        incoming().label is string && incoming().label.size() >= 1 && incoming().label.size() <= 80 &&
+        isValidLatLng(incoming().lat, incoming().lng) &&
+        incoming().speedKmh is number && incoming().speedKmh >= 0 && incoming().speedKmh <= 400 &&
+        incoming().headingDeg is number && incoming().headingDeg >= 0 && incoming().headingDeg <= 360 &&
+        incoming().status in ['nominal', 'overspeed', 'blind_spot', 'collision_risk', 'emergency'] &&
+        incoming().lastUpdatedMs is number;
+      allow update: if isValidId(deviceId) && isVerified() &&
+        (isAdmin() || existing().ownerId == request.auth.uid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().id == existing().id &&
+        incoming().label is string && incoming().label.size() >= 1 && incoming().label.size() <= 80 &&
+        isValidLatLng(incoming().lat, incoming().lng) &&
+        incoming().speedKmh is number && incoming().speedKmh >= 0 && incoming().speedKmh <= 400 &&
+        incoming().headingDeg is number && incoming().headingDeg >= 0 && incoming().headingDeg <= 360 &&
+        incoming().status in ['nominal', 'overspeed', 'blind_spot', 'collision_risk', 'emergency'] &&
+        incoming().lastUpdatedMs is number;
+      allow delete: if isValidId(deviceId) && isVerified() &&
+        (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // Road-specific speed limits (start point to end point)
+    match /roadSpeedSegments/{segmentId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(segmentId) && isSignedIn();
+      allow create: if isValidId(segmentId) && isVerified() &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120 &&
+        isValidLatLng(incoming().startLat, incoming().startLng) &&
+        isValidLatLng(incoming().endLat, incoming().endLng) &&
+        incoming().path is list && incoming().path.size() >= 2 && incoming().path.size() <= 300 &&
+        incoming().corridorWidthM is number && incoming().corridorWidthM >= 10 && incoming().corridorWidthM <= 150 &&
+        incoming().maxSpeedKmh is number && incoming().maxSpeedKmh >= 5 && incoming().maxSpeedKmh <= 200 &&
+        incoming().lengthM is number && incoming().lengthM >= 0 && incoming().lengthM <= 50000 &&
+        incoming().createdByRole in ['admin', 'user'] &&
+        (isAdmin() || incoming().createdByRole == 'user');
+      allow update: if isValidId(segmentId) && isVerified() &&
+        (isAdmin() || existing().createdBy == request.auth.uid) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120 &&
+        incoming().maxSpeedKmh is number && incoming().maxSpeedKmh >= 5 && incoming().maxSpeedKmh <= 200 &&
+        incoming().corridorWidthM is number && incoming().corridorWidthM >= 10 && incoming().corridorWidthM <= 150;
+      allow delete: if isValidId(segmentId) && isVerified() &&
+        (isAdmin() || existing().createdBy == request.auth.uid);
+    }
+  }
+}
