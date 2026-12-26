@@ -21,4 +21,4 @@ Demo and pitch: Video link-> https://drive.google.com/file/d/13SH4hdV_OwUp47Zc2W
 
 
 Team: Single member team (Devansh Saxena)
-Used Google AI Studio for building the app
+This app was built with the help of Google AI Studio 
